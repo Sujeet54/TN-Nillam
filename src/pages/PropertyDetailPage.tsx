@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { propertyService } from '../services/propertyService'
+import { inquiryService } from '../services/inquiryService'
 import { formatPrice, formatArea, convertArea, AREA_UNITS } from '../lib/converters'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
-import { inquiryService } from '../services/inquiryService'
 import type { PropertyWithDetails } from '../types'
 
 export default function PropertyDetailPage() {
@@ -18,6 +18,7 @@ export default function PropertyDetailPage() {
   const [inquiryMessage, setInquiryMessage] = useState('')
   const [inquiryPhone, setInquiryPhone] = useState('')
   const [sendingInquiry, setSendingInquiry] = useState(false)
+  const [alreadyInquired, setAlreadyInquired] = useState(false)
 
   useEffect(() => {
     if (id) loadProperty()
@@ -29,6 +30,13 @@ export default function PropertyDetailPage() {
     try {
       const data = await propertyService.getPropertyById(id)
       setProperty(data)
+
+      // Check if user already inquired about this property
+      if (user) {
+        const inquiries = await inquiryService.getBuyerInquiries(user.id)
+        const found = inquiries?.some((inq: any) => inq.property_id === id)
+        setAlreadyInquired(!!found)
+      }
     } catch (err) {
       console.error('Failed to load property:', err)
     } finally {
@@ -49,8 +57,14 @@ export default function PropertyDetailPage() {
       setShowInquiryModal(false)
       setInquiryMessage('')
       setInquiryPhone('')
+      setAlreadyInquired(true)
     } catch (err: any) {
-      setToast({ message: err.message || 'Failed to send inquiry', type: 'error' })
+      if (err.message === 'DUPLICATE') {
+        setToast({ message: 'You already sent an inquiry for this property.', type: 'warning' })
+        setAlreadyInquired(true)
+      } else {
+        setToast({ message: err.message || 'Failed to send inquiry', type: 'error' })
+      }
     } finally {
       setSendingInquiry(false)
     }
@@ -226,18 +240,58 @@ export default function PropertyDetailPage() {
             {/* Contact Card */}
             <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow">
               <h3 className="font-heading font-semibold text-text-primary mb-4 text-base sm:text-lg">Interested? Contact Seller</h3>
-              <button
-                onClick={() => {
-                  if (!user) {
-                    setToast({ message: 'Please sign in to contact the seller', type: 'info' })
-                    return
-                  }
-                  setShowInquiryModal(true)
-                }}
-                className="w-full py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors text-sm sm:text-base"
-              >
-                Contact Seller
-              </button>
+
+              {alreadyInquired && user ? (
+                /* Show seller contact info after inquiry */
+                <div className="space-y-4">
+                  <div className="bg-success/10 rounded-lg p-4 border border-success/20">
+                    <div className="flex items-center gap-2 mb-2">
+                      <svg className="w-5 h-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <p className="text-sm font-medium text-success">Inquiry Sent Successfully</p>
+                    </div>
+                    <p className="text-xs text-text-secondary">The seller will contact you shortly. You can also reach them directly:</p>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 p-3 bg-surface rounded-lg">
+                      <svg className="w-5 h-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                      <div>
+                        <p className="text-xs text-text-muted">Seller Name</p>
+                        <p className="text-sm font-medium text-text-primary">{property.seller?.full_name || 'N/A'}</p>
+                      </div>
+                    </div>
+                    {property.seller?.phone && (
+                      <div className="flex items-center gap-3 p-3 bg-surface rounded-lg">
+                        <svg className="w-5 h-5 text-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                        </svg>
+                        <div>
+                          <p className="text-xs text-text-muted">Phone</p>
+                          <a href={`tel:${property.seller.phone}`} className="text-sm font-medium text-primary hover:underline">
+                            {property.seller.phone}
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    if (!user) {
+                      setToast({ message: 'Please sign in to contact the seller', type: 'info' })
+                      return
+                    }
+                    setShowInquiryModal(true)
+                  }}
+                  className="w-full py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors text-sm sm:text-base"
+                >
+                  Contact Seller
+                </button>
+              )}
             </div>
 
             {/* Location */}

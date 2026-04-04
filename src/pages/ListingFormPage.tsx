@@ -1,5 +1,5 @@
-import { useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useCallback, useEffect } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
 import { propertyService } from '../services/propertyService'
@@ -70,16 +70,101 @@ const initialFormData: FormData = {
 
 export default function ListingFormPage() {
   const navigate = useNavigate()
+  const { id } = useParams<{ id: string }>()
   const { user } = useAuthStore()
   const { setToast } = useUIStore()
   const [step, setStep] = useState(0)
-  const [form, setForm] = useState<FormData>(initialFormData)
   const [submitting, setSubmitting] = useState(false)
   const [voiceLang, setVoiceLang] = useState<'en-IN' | 'ta-IN'>('en-IN')
+  const [loadingExisting, setLoadingExisting] = useState(!!id)
+  const isEditMode = !!id
+
+  // Load form from localStorage or initial state
+  const loadSavedForm = (): FormData => {
+    try {
+      const saved = localStorage.getItem('listing_form_draft')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        // Don't restore images/documents from localStorage (File objects can't be serialized)
+        return { ...initialFormData, ...parsed, images: [], documents: [] }
+      }
+    } catch {}
+    return initialFormData
+  }
+
+  const [form, setForm] = useState<FormData>(loadSavedForm)
+
+  // Auto-save form to localStorage (except images/documents)
+  useEffect(() => {
+    if (isEditMode) return // Don't save drafts when editing
+    const { images, documents, ...saveable } = form
+    localStorage.setItem('listing_form_draft', JSON.stringify(saveable))
+  }, [form, isEditMode])
+
+  // Clear draft on successful submit
+  const clearDraft = () => {
+    localStorage.removeItem('listing_form_draft')
+  }
+
+  // Load existing property data if editing
+  useEffect(() => {
+    if (!id || !user) return
+    const loadExisting = async () => {
+      try {
+        const properties = await propertyService.getSellerProperties(user.id)
+        const existing = properties.find((p) => p.id === id)
+        if (!existing || existing.status !== 'pending') {
+          setToast({ message: 'Only pending listings can be edited.', type: 'error' })
+          navigate('/seller/dashboard')
+          return
+        }
+        setForm({
+          title: existing.title,
+          description: existing.description,
+          property_type: existing.property_type,
+          price: existing.price.toString(),
+          price_unit: existing.price_unit,
+          area_value: existing.area_value.toString(),
+          area_unit: existing.area_unit,
+          shape: existing.shape,
+          facing_direction: existing.facing_direction,
+          latitude: existing.latitude.toString(),
+          longitude: existing.longitude.toString(),
+          address: existing.address,
+          district: existing.district,
+          taluk: existing.taluk,
+          village: existing.village,
+          google_maps_link: existing.google_maps_link,
+          dtcp_number: existing.dtcp_number,
+          rera_number: existing.rera_number,
+          images: [],
+          documents: [],
+        })
+      } catch (err) {
+        console.error('Failed to load property:', err)
+        setToast({ message: 'Failed to load property data.', type: 'error' })
+        navigate('/seller/dashboard')
+      } finally {
+        setLoadingExisting(false)
+      }
+    }
+    loadExisting()
+  }, [id, user])
 
   if (!user) {
     navigate('/login')
     return null
+  }
+
+  if (loadingExisting) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-text-secondary">Loading property data...</p>
+        </div>
+      </div>
+    )
   }
 
   const updateField = useCallback(<K extends keyof FormData>(field: K, value: FormData[K]) => {
@@ -95,25 +180,49 @@ export default function ListingFormPage() {
     }
   }, [updateField])
 
-  const canProceed = useCallback((): boolean => {
+  const getStepValidation = useCallback((): { valid: boolean; message: string } => {
     switch (step) {
-      case 0: return form.property_type !== '' && form.title.length >= 10 && form.description.length >= 50
-      case 1: return form.district !== '' && form.address.length >= 10 && form.latitude !== '' && form.longitude !== ''
-      case 2: return form.price !== '' && parseFloat(form.price) > 0 && form.price_unit !== ''
-      case 3: return form.area_value !== '' && parseFloat(form.area_value) > 0 && form.area_unit !== ''
-      case 4: return form.shape !== '' && form.facing_direction !== ''
-      case 5: return form.images.length >= 1 && form.images.length <= 4
-      case 6: return true
-      case 7: return true
-      default: return false
+      case 0:
+        if (!form.property_type) return { valid: false, message: 'Select a property type' }
+        if (form.title.length < 10) return { valid: false, message: `Title needs ${10 - form.title.length} more characters` }
+        if (form.description.length < 20) return { valid: false, message: `Description needs ${20 - form.description.length} more characters` }
+        return { valid: true, message: '' }
+      case 1:
+        if (!form.district) return { valid: false, message: 'Select a district' }
+        if (form.address.length < 5) return { valid: false, message: 'Enter a valid address' }
+        if (!form.latitude || !form.longitude) return { valid: false, message: 'Enter coordinates or paste a Google Maps link' }
+        return { valid: true, message: '' }
+      case 2:
+        if (!form.price || parseFloat(form.price) <= 0) return { valid: false, message: 'Enter a valid price' }
+        return { valid: true, message: '' }
+      case 3:
+        if (!form.area_value || parseFloat(form.area_value) <= 0) return { valid: false, message: 'Enter a valid area' }
+        return { valid: true, message: '' }
+      case 4:
+        if (!form.shape) return { valid: false, message: 'Select a shape' }
+        if (!form.facing_direction) return { valid: false, message: 'Select a facing direction' }
+        return { valid: true, message: '' }
+      case 5:
+        if (form.images.length < 1) return { valid: false, message: 'Upload at least 1 image' }
+        if (form.images.length > 4) return { valid: false, message: 'Maximum 4 images allowed' }
+        return { valid: true, message: '' }
+      case 6:
+        return { valid: true, message: '' }
+      case 7:
+        return { valid: true, message: '' }
+      default:
+        return { valid: false, message: '' }
     }
   }, [step, form])
+
+  const canProceed = useCallback((): boolean => {
+    return getStepValidation().valid
+  }, [getStepValidation])
 
   const handleSubmit = async () => {
     setSubmitting(true)
     try {
       const propertyData = {
-        seller_id: user.id,
         title: form.title,
         description: form.description,
         property_type: form.property_type as any,
@@ -132,27 +241,60 @@ export default function ListingFormPage() {
         google_maps_link: form.google_maps_link,
         dtcp_number: form.dtcp_number,
         rera_number: form.rera_number,
-        status: 'pending' as const,
-        rejection_reason: '',
       }
 
-      const property = await propertyService.createProperty(propertyData)
+      let propertyId: string
 
-      for (let i = 0; i < form.images.length; i++) {
-        const compressed = await browserImageCompression(form.images[i], {
-          maxSizeMB: 1,
-          maxWidthOrHeight: 1920,
-          useWebWorker: true,
-          fileType: 'image/webp',
+      if (isEditMode && id) {
+        // Update existing property
+        await propertyService.updateProperty(id, propertyData)
+        propertyId = id
+
+        // Upload new images if any
+        for (let i = 0; i < form.images.length; i++) {
+          const compressed = await browserImageCompression(form.images[i], {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+            fileType: 'image/webp',
+          })
+          await propertyService.uploadImage(propertyId, compressed, form.images.length === 1)
+        }
+
+        // Upload new documents if any
+        for (const doc of form.documents) {
+          await propertyService.uploadDocument(propertyId, doc.file, doc.type)
+        }
+
+        setToast({ message: 'Property updated successfully!', type: 'success' })
+      } else {
+        // Create new property
+        const property = await propertyService.createProperty({
+          ...propertyData,
+          seller_id: user.id,
+          status: 'pending' as const,
+          rejection_reason: '',
         })
-        await propertyService.uploadImage(property.id, compressed, i === 0)
+        propertyId = property.id
+
+        for (let i = 0; i < form.images.length; i++) {
+          const compressed = await browserImageCompression(form.images[i], {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+            fileType: 'image/webp',
+          })
+          await propertyService.uploadImage(propertyId, compressed, i === 0)
+        }
+
+        for (const doc of form.documents) {
+          await propertyService.uploadDocument(propertyId, doc.file, doc.type)
+        }
+
+        setToast({ message: 'Property submitted for review!', type: 'success' })
+        clearDraft()
       }
 
-      for (const doc of form.documents) {
-        await propertyService.uploadDocument(property.id, doc.file, doc.type)
-      }
-
-      setToast({ message: 'Property submitted for review!', type: 'success' })
       navigate('/seller/dashboard')
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to submit property', type: 'error' })
@@ -549,7 +691,7 @@ export default function ListingFormPage() {
           {renderStep()}
 
           {/* Navigation */}
-          <div className="flex justify-between mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-border">
+          <div className="flex flex-col sm:flex-row justify-between gap-3 mt-6 sm:mt-8 pt-4 sm:pt-6 border-t border-border">
             <button
               type="button"
               onClick={() => setStep(step - 1)}
@@ -558,25 +700,30 @@ export default function ListingFormPage() {
             >
               Previous
             </button>
-            {step < STEPS.length - 1 ? (
-              <button
-                type="button"
-                onClick={() => canProceed() && setStep(step + 1)}
-                disabled={!canProceed()}
-                className="px-4 sm:px-6 py-2.5 sm:py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={submitting}
-                className="px-6 sm:px-8 py-2.5 sm:py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50"
-              >
-                {submitting ? 'Submitting...' : 'Submit for Review'}
-              </button>
-            )}
+            <div className="flex flex-col items-end gap-2">
+              {!canProceed() && step < STEPS.length - 1 && (
+                <p className="text-xs text-error">{getStepValidation().message}</p>
+              )}
+              {step < STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => canProceed() && setStep(step + 1)}
+                  disabled={!canProceed()}
+                  className="px-6 sm:px-8 py-2.5 sm:py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="px-6 sm:px-8 py-2.5 sm:py-3 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50"
+                >
+                  {submitting ? (isEditMode ? 'Updating...' : 'Submitting...') : (isEditMode ? 'Update Listing' : 'Submit for Review')}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

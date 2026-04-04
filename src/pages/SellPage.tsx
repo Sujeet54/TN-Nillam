@@ -8,13 +8,8 @@ export default function SellPage() {
     `Hi, I want to list my property on TN Nillam.\n\nProperty Type: [Commercial/Residential/Farm Land]\nLocation: [Address/District]\nArea: [Value + Unit]\nPrice: [Amount]\nGoogle Maps Link: [Link]\nMy Name: [Name]\nPhone: [Number]`
   )
 
-  const ctaDestination = user
-    ? (user.role === 'seller' ? '/listing' : '/profile')
-    : '/login'
-
-  const ctaLabel = user
-    ? (user.role === 'seller' ? 'List Your Property' : 'Complete Your Profile')
-    : 'Login / Sign Up'
+  const ctaDestination = user ? '/listing' : '/login'
+  const ctaLabel = user ? 'List Your Property' : 'Login / Sign Up'
 
   return (
     <div>

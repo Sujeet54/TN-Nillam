@@ -17,10 +17,11 @@ type FormData = z.infer<typeof schema>
 
 export default function ProfilePage() {
   const navigate = useNavigate()
-  const { user, setUser } = useAuthStore()
+  const { user, setUser, fetchProfile } = useAuthStore()
   const { setToast } = useUIStore()
   const [loading, setLoading] = useState(false)
   const [avatarUploading, setAvatarUploading] = useState(false)
+  const [upgradingRole, setUpgradingRole] = useState(false)
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -100,6 +101,29 @@ export default function ProfilePage() {
     }
   }
 
+  const handleBecomeSeller = async () => {
+    if (!user || user.role === 'seller') return
+    setUpgradingRole(true)
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ role: 'seller' })
+        .eq('id', user.id)
+        .select()
+        .single()
+
+      if (error) throw error
+      setUser(data)
+      await fetchProfile(user.id)
+      setToast({ message: 'You are now a seller! You can list properties.', type: 'success' })
+      navigate('/listing')
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to upgrade role', type: 'error' })
+    } finally {
+      setUpgradingRole(false)
+    }
+  }
+
   if (!user) return null
 
   return (
@@ -141,7 +165,18 @@ export default function ProfilePage() {
             </div>
             <div>
               <p className="font-medium text-text-primary">{user.full_name}</p>
-              <p className="text-sm text-text-secondary capitalize">{user.role}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-text-secondary capitalize">{user.role}</p>
+                {user.role === 'buyer' && (
+                  <button
+                    onClick={handleBecomeSeller}
+                    disabled={upgradingRole}
+                    className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium hover:bg-primary/20 transition-colors disabled:opacity-50"
+                  >
+                    {upgradingRole ? 'Upgrading...' : 'Become a Seller →'}
+                  </button>
+                )}
+              </div>
               {avatarUploading && <p className="text-xs text-text-muted mt-1">Uploading...</p>}
             </div>
           </div>

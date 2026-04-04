@@ -181,7 +181,7 @@ export default function SellerDashboard() {
                         </td>
                         <td className="py-3 px-4">
                           {property.status === 'pending' && (
-                            <Link to="/listing" className="text-sm text-primary hover:underline">Edit</Link>
+                            <Link to={`/listing/${property.id}`} className="text-sm text-primary hover:underline">Edit</Link>
                           )}
                           {property.status === 'approved' && (
                             <Link to={`/property/${property.id}`} className="text-sm text-primary hover:underline">View</Link>
@@ -231,10 +231,13 @@ export default function SellerDashboard() {
                         </div>
                         <div className="mt-3 flex gap-3">
                           {property.status === 'pending' && (
-                            <Link to="/listing" className="text-sm text-primary font-medium">Edit →</Link>
+                            <Link to={`/listing/${property.id}`} className="text-sm text-primary font-medium">Edit →</Link>
                           )}
                           {property.status === 'approved' && (
                             <Link to={`/property/${property.id}`} className="text-sm text-primary font-medium">View →</Link>
+                          )}
+                          {property.status === 'rejected' && property.rejection_reason && (
+                            <p className="text-xs text-error mt-1">Reason: {property.rejection_reason}</p>
                           )}
                         </div>
                       </div>

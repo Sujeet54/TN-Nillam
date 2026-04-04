@@ -56,10 +56,14 @@ export default function AdminPropertiesPage() {
     if (!reviewProperty) return
     setProcessing(true)
     try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('Not authenticated')
+
       const { error } = await supabase
         .from('properties')
         .update({
           status: 'approved',
+          verified_by: user.id,
           verified_at: new Date().toISOString(),
         })
         .eq('id', reviewProperty.id)
@@ -67,11 +71,11 @@ export default function AdminPropertiesPage() {
       if (error) throw error
 
       await supabase.from('admin_logs').insert({
-        admin_id: (await supabase.auth.getUser()).data.user?.id,
+        admin_id: user.id,
         action: 'approve',
         target_type: 'property',
         target_id: reviewProperty.id,
-        notes: adminNotes,
+        notes: adminNotes || 'Property approved after verification',
       })
 
       setToast({ message: 'Property approved successfully!', type: 'success' })
@@ -93,10 +97,15 @@ export default function AdminPropertiesPage() {
     }
     setProcessing(true)
     try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('Not authenticated')
+
       const { error } = await supabase
         .from('properties')
         .update({
           status: 'rejected',
+          verified_by: user.id,
+          verified_at: new Date().toISOString(),
           rejection_reason: rejectionReason,
         })
         .eq('id', reviewProperty.id)
@@ -104,7 +113,7 @@ export default function AdminPropertiesPage() {
       if (error) throw error
 
       await supabase.from('admin_logs').insert({
-        admin_id: (await supabase.auth.getUser()).data.user?.id,
+        admin_id: user.id,
         action: 'reject',
         target_type: 'property',
         target_id: reviewProperty.id,

@@ -19,7 +19,12 @@ export const inquiryService = {
       .select()
       .single()
 
-    if (error) throw error
+    if (error) {
+      if (error.code === '23505' || error.message?.includes('unique constraint')) {
+        throw new Error('DUPLICATE')
+      }
+      throw error
+    }
     return data as Inquiry
   },
 
@@ -43,7 +48,7 @@ export const inquiryService = {
       .select(`
         *,
         property:properties(title, property_type),
-        buyer:profiles(full_name, phone)
+        buyer:profiles!inquiries_buyer_id_fkey(full_name, phone)
       `)
       .eq('seller_id', sellerId)
       .order('created_at', { ascending: false })
@@ -69,8 +74,8 @@ export const inquiryService = {
       .select(`
         *,
         property:properties(title),
-        buyer:profiles(full_name, phone),
-        seller:profiles(full_name, phone)
+        buyer:profiles!inquiries_buyer_id_fkey(full_name, phone),
+        seller:profiles!inquiries_seller_id_fkey(full_name, phone)
       `)
       .order('created_at', { ascending: false })
 

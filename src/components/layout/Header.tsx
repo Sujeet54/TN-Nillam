@@ -77,6 +77,33 @@ export default function Header() {
                       >
                         Profile
                       </Link>
+                      {user.role === 'buyer' && (
+                        <Link
+                          to="/buyer/inquiries"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="block px-4 py-2 text-sm text-text-primary hover:bg-surface"
+                        >
+                          My Inquiries
+                        </Link>
+                      )}
+                      {user.role === 'seller' && (
+                        <>
+                          <Link
+                            to="/seller/dashboard"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="block px-4 py-2 text-sm text-text-primary hover:bg-surface"
+                          >
+                            Seller Dashboard
+                          </Link>
+                          <Link
+                            to="/seller/inquiries"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="block px-4 py-2 text-sm text-text-primary hover:bg-surface"
+                          >
+                            Buyer Inquiries
+                          </Link>
+                        </>
+                      )}
                       <button
                         onClick={() => { setUserMenuOpen(false); handleSignOut() }}
                         className="block w-full text-left px-4 py-2 text-sm text-error hover:bg-surface"
@@ -141,6 +168,21 @@ export default function Header() {
                     <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block text-text-primary font-medium py-2">
                       Profile
                     </Link>
+                    {user.role === 'buyer' && (
+                      <Link to="/buyer/inquiries" onClick={() => setMobileMenuOpen(false)} className="block text-text-primary font-medium py-2">
+                        My Inquiries
+                      </Link>
+                    )}
+                    {user.role === 'seller' && (
+                      <>
+                        <Link to="/seller/dashboard" onClick={() => setMobileMenuOpen(false)} className="block text-text-primary font-medium py-2">
+                          Seller Dashboard
+                        </Link>
+                        <Link to="/seller/inquiries" onClick={() => setMobileMenuOpen(false)} className="block text-text-primary font-medium py-2">
+                          Buyer Inquiries
+                        </Link>
+                      </>
+                    )}
                     <button onClick={() => { setMobileMenuOpen(false); handleSignOut() }} className="block text-error font-medium py-2">
                       Sign Out
                     </button>

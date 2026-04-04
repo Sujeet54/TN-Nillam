@@ -20,6 +20,7 @@ const PropertyDetailPage = lazy(() => import('./pages/PropertyDetailPage'))
 const ListingFormPage = lazy(() => import('./pages/ListingFormPage'))
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'))
 const SellerInquiriesPage = lazy(() => import('./pages/SellerInquiriesPage'))
+const BuyerInquiriesPage = lazy(() => import('./pages/BuyerInquiriesPage'))
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
 const AdminPropertiesPage = lazy(() => import('./pages/admin/AdminPropertiesPage'))
 const AdminInquiriesPage = lazy(() => import('./pages/admin/AdminInquiriesPage'))
@@ -46,7 +47,8 @@ export default function App() {
 
   useEffect(() => {
     checkSession()
-  }, [checkSession])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -59,6 +61,11 @@ export default function App() {
           <Route path="/area-converter" element={<AreaConverterPage />} />
           <Route path="/property/:id" element={<LazyPage><PropertyDetailPage /></LazyPage>} />
           <Route path="/listing" element={
+            <ProtectedRoute requiredRole="seller">
+              <LazyPage><ListingFormPage /></LazyPage>
+            </ProtectedRoute>
+          } />
+          <Route path="/listing/:id" element={
             <ProtectedRoute requiredRole="seller">
               <LazyPage><ListingFormPage /></LazyPage>
             </ProtectedRoute>
@@ -80,6 +87,11 @@ export default function App() {
           <Route path="/seller/inquiries" element={
             <ProtectedRoute requiredRole="seller">
               <LazyPage><SellerInquiriesPage /></LazyPage>
+            </ProtectedRoute>
+          } />
+          <Route path="/buyer/inquiries" element={
+            <ProtectedRoute>
+              <LazyPage><BuyerInquiriesPage /></LazyPage>
             </ProtectedRoute>
           } />
 
