@@ -1,8 +1,13 @@
 import { supabase } from '../lib/supabase'
+import { rateLimiter } from '../lib/rateLimiter'
 import type { Inquiry } from '../types'
 
 export const inquiryService = {
   async createInquiry(propertyId: string, buyerId: string, sellerId: string, message: string, contactPhone: string) {
+    if (!rateLimiter.check('inquiry', buyerId)) {
+      throw new Error('Too many inquiries. Please try again in 15 minutes.')
+    }
+
     const { data, error } = await (supabase.from('inquiries') as any)
       .insert({
         property_id: propertyId,

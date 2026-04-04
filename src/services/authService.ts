@@ -1,7 +1,12 @@
 import { supabase } from '../lib/supabase'
+import { rateLimiter } from '../lib/rateLimiter'
 
 export const authService = {
   async signInWithEmail(email: string, password: string) {
+    if (!rateLimiter.check('login', email)) {
+      throw new Error('Too many login attempts. Please try again in 5 minutes.')
+    }
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -15,10 +20,15 @@ export const authService = {
       }
       throw error
     }
+    rateLimiter.reset('login', email)
     return data
   },
 
   async signUpWithEmail(email: string, password: string, fullName: string, phone: string) {
+    if (!rateLimiter.check('signup', email)) {
+      throw new Error('Too many signup attempts. Please try again in 10 minutes.')
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -45,6 +55,10 @@ export const authService = {
   },
 
   async resetPassword(email: string) {
+    if (!rateLimiter.check('password_reset', email)) {
+      throw new Error('Too many password reset requests. Please try again in 30 minutes.')
+    }
+
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     })

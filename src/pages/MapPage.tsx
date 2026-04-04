@@ -87,9 +87,12 @@ export default function MapPage() {
 
   return (
     <div className="relative h-[calc(100vh-64px)]">
+      {/* Desktop Filter Panel */}
       <div className="absolute top-4 left-4 z-20 hidden lg:block">
         <MapFilters />
       </div>
+
+      {/* Mobile Filter Panel */}
       <MapFilters />
 
       <Map
@@ -101,10 +104,11 @@ export default function MapPage() {
       >
         <NavigationControl position="top-right" />
 
-        <div className="absolute top-4 right-16 z-10 flex gap-2">
+        {/* Style Toggle */}
+        <div className="absolute top-4 right-4 sm:right-16 z-10 flex gap-2">
           <button
             onClick={() => setMapStyle(MAP_STYLE_SATELLITE)}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm rounded-lg font-medium transition-colors ${
               mapStyle === MAP_STYLE_SATELLITE
                 ? 'bg-primary text-white'
                 : 'bg-white text-text-primary shadow'
@@ -114,7 +118,7 @@ export default function MapPage() {
           </button>
           <button
             onClick={() => setMapStyle(MAP_STYLE_STREETS)}
-            className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm rounded-lg font-medium transition-colors ${
               mapStyle === MAP_STYLE_STREETS
                 ? 'bg-primary text-white'
                 : 'bg-white text-text-primary shadow'
@@ -124,12 +128,14 @@ export default function MapPage() {
           </button>
         </div>
 
+        {/* Property Count */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10">
-          <div className="px-4 py-2 bg-white rounded-lg shadow text-sm font-medium text-text-primary">
+          <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-white rounded-lg shadow text-xs sm:text-sm font-medium text-text-primary">
             {loading ? 'Loading...' : `${properties.length} properties found`}
           </div>
         </div>
 
+        {/* Property Markers */}
         {!loading && properties.map((property) => (
           <Marker
             key={property.id}
@@ -141,12 +147,13 @@ export default function MapPage() {
             }}
           >
             <div className="relative cursor-pointer group">
-              <div className="w-4 h-4 bg-marker-red rounded-full border-2 border-white shadow-lg group-hover:scale-125 transition-transform" />
-              <div className="absolute inset-0 w-4 h-4 bg-marker-red rounded-full opacity-50 marker-pulse" />
+              <div className="w-3 h-3 sm:w-4 sm:h-4 bg-marker-red rounded-full border-2 border-white shadow-lg group-hover:scale-125 transition-transform" />
+              <div className="absolute inset-0 w-3 h-3 sm:w-4 sm:h-4 bg-marker-red rounded-full opacity-50 marker-pulse" />
             </div>
           </Marker>
         ))}
 
+        {/* Popup */}
         {selectedProperty && (
           <Popup
             latitude={selectedProperty.latitude}
@@ -154,20 +161,20 @@ export default function MapPage() {
             onClose={() => setSelectedProperty(null)}
             closeButton={true}
             closeOnClick={false}
-            maxWidth="300px"
+            maxWidth="280px"
           >
             <div className="p-2">
               {selectedProperty.images.length > 0 && (
                 <img
                   src={selectedProperty.images.find((i) => i.is_primary)?.image_url || selectedProperty.images[0].image_url}
                   alt={selectedProperty.title}
-                  className="w-full h-32 object-cover rounded-lg mb-2"
+                  className="w-full h-28 sm:h-32 object-cover rounded-lg mb-2"
                 />
               )}
               <h3 className="font-heading font-semibold text-text-primary text-sm truncate">
                 {selectedProperty.title}
               </h3>
-              <p className="text-primary font-bold text-base mt-1">
+              <p className="text-primary font-bold text-sm sm:text-base mt-1">
                 {formatPrice(selectedProperty.price)}
               </p>
               <p className="text-text-secondary text-xs mt-0.5">
@@ -187,7 +194,8 @@ export default function MapPage() {
         )}
       </Map>
 
-      <div className="absolute top-4 right-4 bottom-4 w-80 bg-white rounded-xl shadow-lg overflow-hidden hidden lg:flex flex-col z-10">
+      {/* Property List Sidebar (Desktop) */}
+      <div className="absolute top-4 right-4 bottom-4 w-72 sm:w-80 bg-white rounded-xl shadow-lg overflow-hidden hidden lg:flex flex-col z-10">
         <div className="p-4 border-b border-border">
           <h3 className="font-heading font-semibold text-text-primary">
             {properties.length} Properties

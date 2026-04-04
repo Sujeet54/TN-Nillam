@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { rateLimiter } from '../lib/rateLimiter'
 import type { Property, PropertyWithDetails, PropertyWithImages } from '../types'
 
 export const propertyService = {
